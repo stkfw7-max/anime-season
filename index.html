@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>今期アニメ一覧</title>
+<meta name="theme-color" content="#1f2a6b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="アニメ一覧">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f4ef,#121318);--card:light-dark(#fff,#1c1e25);--ink:light-dark(#16171c,#eceef3);--mute:light-dark(#6a6d78,#9aa0ad);--line:light-dark(#e3e0d8,#2c2f39);--acc:#ff4f6d;--acc2:light-dark(#1f2a6b,#8fa2ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "M PLUS 1p",system-ui,sans-serif}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--acc2);color:#fff;padding:20px 16px 0}
+.wrap{max-width:1240px;margin:0 auto}
+h1{margin:0;font-size:clamp(28px,5vw,44px);line-height:1.05;font-weight:800}
+.season{display:flex;align-items:center;gap:8px;margin:14px 0 0}
+.season button{flex:none;white-space:nowrap}
+.season button{background:#ffffff22;border:0;border-radius:10px;min-width:44px;height:44px;cursor:pointer;color:#fff;font-size:18px}
+.season button:hover{background:#ffffff40}
+#label{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+#label select{font-size:clamp(14px,4.2vw,22px);font-weight:700;color:#fff;background:#ffffff14;border:1px solid #ffffff40;border-radius:10px;height:44px;padding:0 2px 0 6px;cursor:pointer;max-width:100%}
+#label select:hover{background:#ffffff2a}
+#label option{color:#1b1d26;background:#fff;font-weight:400}
+#now{font-size:14px!important;padding:0 14px}
+.tabs{display:flex;gap:4px;margin-top:16px;overflow-x:auto}
+.tabs button{background:none;border:0;color:#ffffffb0;padding:10px 14px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap;font-weight:700}
+.tabs button.on{background:var(--bg);color:var(--ink)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;padding:14px 16px;align-items:center}
+.bar input[type=search],.bar select{height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-size:16px}
+.bar input[type=search]{flex:1 1 220px;min-width:0}
+.bar label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mute);white-space:nowrap;min-height:44px;cursor:pointer}
+.bar input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+#stat{font-size:14px;color:var(--mute);padding:0 16px}
+main{padding:8px 16px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:var(--card);border-radius:14px;display:grid;grid-template-columns:96px minmax(0,1fr);overflow:hidden;border:1px solid var(--line);text-decoration:none;color:inherit}
+.card:hover{border-color:var(--acc)}
+.card img{width:96px;height:100%;min-height:136px;object-fit:cover;background:var(--c,#888)}
+.card .b{padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.card h3{margin:0;font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{font-size:12.5px;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.tags span{font-size:11.5px;padding:1px 7px;border-radius:99px;background:light-dark(#f0eee8,#262933)}
+.next{font-size:13px;font-weight:700;color:var(--acc)}
+.score{font-weight:700;color:var(--acc2)}
+.pv{font-weight:700;color:#00a8e1}
+.tv{font-weight:700;color:#2e9d5b;cursor:help}
+/* カード全体を題名のリンク（AniList）で覆い、公式リンクとテレビの局名表示だけ前面に出す */
+.ttl{color:inherit;text-decoration:none}
+.ttl::after{content:"";position:absolute;inset:0;border-radius:14px}
+.ttl:focus-visible{outline:0}
+.ttl:focus-visible::after{outline:3px solid var(--acc);outline-offset:2px}
+.tv,.of{position:relative;z-index:1}
+.of{color:var(--acc2);font-weight:700;text-decoration:none;white-space:nowrap;padding:6px 5px;margin:-6px -5px}
+.svc{display:flex;flex-wrap:wrap;gap:0 10px}
+.of:hover{text-decoration:underline}
+.sr,.marks{z-index:2}
+[hidden]{display:none!important}
+#top{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:52px;height:52px;border:0;border-radius:50%;background:var(--acc2);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 4px 14px #0004;opacity:.92;z-index:10}
+#top:hover{opacity:1}
+.cw{position:relative;display:grid}
+.card .b{padding-right:50px}
+.marks{position:absolute;top:2px;right:2px;display:flex;flex-direction:column;align-items:center}
+.w{width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--mute);font-size:24px;line-height:1;cursor:pointer}
+.w:hover{background:light-dark(#0000000d,#ffffff14)}
+.w.watch.on{color:#f5a623}
+.w.want.on{color:#e0457b}
+.rate{width:48px;height:32px;margin-top:2px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mute);font:inherit;font-size:12px;font-weight:700;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;padding:0;cursor:pointer}
+.rate.set{color:#fff;background:#f5a623;border-color:#f5a623;font-size:13px;letter-spacing:-.02em}
+.gtabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 6px;margin-top:4px;scrollbar-width:thin}
+.gtabs button{flex:none;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-weight:700;white-space:nowrap;cursor:pointer}
+.gtabs button small{color:var(--mute);font-weight:400;margin-left:2px}
+.gtabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.gtabs button.on small{color:#fffc}
+.sr{position:absolute;left:4px;bottom:4px;height:30px;padding:0 8px;border:0;border-radius:8px;background:#000b;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.sr:hover{background:#000e}
+.cw.hl .card{outline:3px solid var(--acc);outline-offset:2px}
+#series{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
+#series::backdrop{background:#0009}
+.srh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 4px 16px;position:sticky;top:0;background:var(--card);z-index:1}
+.srh h2{font-size:17px;margin:0;line-height:1.3}
+.srx{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:20px;cursor:pointer}
+.sro{display:flex;gap:6px;align-items:center;padding:0 16px 8px;min-height:36px;font-size:14px;color:var(--mute);cursor:pointer}
+#srlist ul{list-style:none;margin:0;padding:0 8px 12px}
+.sri{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border-radius:10px}
+.sri.cur{background:light-dark(#fff3dc,#3a2f1a)}
+.sri img{width:48px;height:68px;object-fit:cover;border-radius:6px;background:#888}
+.srn{font-weight:700;font-size:14px;line-height:1.3}
+.sra{display:flex;align-items:center;gap:2px}
+.sra .go{height:40px;padding:0 12px;margin-left:4px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer}
+.srnote{padding:0 16px 14px}
+@media (max-width:520px){.sri{grid-template-columns:48px minmax(0,1fr)}.sra{grid-column:2}}
+.backup{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:28px 0 0;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
+.backup button,.backup .bkin{display:inline-flex;align-items:center;height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.backup .bkin:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+.msort{display:flex;gap:6px;align-items:center;margin:6px 0 0;font-size:14px;color:var(--mute)}
+.msort button{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.msort button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.day h2{font-size:20px;margin:22px 0 10px;display:flex;gap:8px;align-items:baseline}
+.day h2 small{font-size:13px;color:var(--mute);font-weight:400}
+.taste{margin:14px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.taste h2{font-size:17px;margin:0}
+.taste h3{font-size:13px;margin:10px 0 4px;color:var(--mute)}
+.taste p{margin:2px 0 0}
+.taste ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.taste li{padding:4px 12px;border-radius:99px;background:light-dark(#f0eee8,#262933);font-size:13px}
+.taste li small{margin-left:6px;color:var(--mute)}
+.rc{display:flex;flex-direction:column}
+.rc .cw{flex:1}
+.why{margin:6px 4px 4px;padding-left:18px;font-size:12.5px;line-height:1.45;overflow-wrap:anywhere}
+.more{display:block;margin:14px auto 0;height:44px;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font-weight:700;cursor:pointer}
+.recnote{margin:24px 0 0}
+.msg{padding:40px 0;text-align:center;color:var(--mute)}
+footer{font-size:12.5px;color:var(--mute);padding:0 16px 30px}
+footer a{color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>今期アニメ一覧</h1>
+<div class="season">
+<button id="prev" aria-label="前のクール">◀</button>
+<span id="label"><select id="ysel" aria-label="年"></select><select id="ssel" aria-label="期">
+<option value="WINTER">冬（1月期）</option>
+<option value="SPRING">春（4月期）</option>
+<option value="SUMMER">夏（7月期）</option>
+<option value="FALL">秋（10月期）</option>
+</select></span>
+<button id="next" aria-label="次のクール">▶</button>
+<button id="now">今期へ</button>
+</div>
+<div class="tabs" role="tablist">
+<button data-v="list" class="on">一覧</button>
+<button data-v="week">曜日別</button>
+<button data-v="my">★ 見た</button>
+<button data-v="want">♡ 気になる</button>
+<button data-v="rec">おすすめ</button>
+</div>
+</div></header>
+
+<div class="wrap">
+<div class="bar">
+<input id="q" type="search" placeholder="タイトル・制作会社・ジャンルで検索">
+<select id="fmt" aria-label="形式">
+<option value="tvona">TV・配信</option>
+<option value="TV">TVのみ</option>
+<option value="all">すべて（映画・OVA含む）</option>
+</select>
+<select id="sort" aria-label="並び順">
+<option value="pop">人気順</option>
+<option value="score">評価順</option>
+<option value="start">放送開始順</option>
+<option value="title">タイトル順</option>
+</select>
+<label><input type="checkbox" id="jp" checked> 日本のみ</label>
+<label title="日本のプライム会員特典（見放題）で見られる作品。JustWatch の情報をタイトルで照合"><input type="checkbox" id="prime"> プライムで視聴可能</label>
+</div>
+<div id="stat"></div>
+<main id="out"><div class="msg">読み込み中…</div></main>
+<button id="top" hidden aria-label="一番上へ戻る" title="一番上へ">▲</button>
+<dialog id="series" aria-labelledby="srt">
+<div class="srh"><h2 id="srt">シリーズ</h2><button class="srx" aria-label="閉じる">✕</button></div>
+<label class="sro"><input type="checkbox" id="srside"> 番外編・劇場版なども表示</label>
+<div id="srlist"></div>
+</dialog>
+<footer>データ: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> の公開APIからリアルタイム取得。放送時刻は日本時間（配信基準の場合あり）。プライムの配信情報: <a href="https://www.justwatch.com/jp" target="_blank" rel="noopener">JustWatch</a>。テレビ（地上波・無料BS）の放送情報: <a href="https://cal.syoboi.jp/" target="_blank" rel="noopener">しょぼいカレンダー</a><span id="tvupd"></span></footer>
+</div>
+<script src="tv-data.js"></script>
+
+<script>
+{
+const SEAS=['WINTER','SPRING','SUMMER','FALL'];
+const JA={WINTER:'冬',SPRING:'春',SUMMER:'夏',FALL:'秋'};
+const MON={WINTER:1,SPRING:4,SUMMER:7,FALL:10};
+const FMT={TV:'TV',TV_SHORT:'TVショート',ONA:'配信',MOVIE:'映画',OVA:'OVA',SPECIAL:'特番',MUSIC:'MV'};
+const GEN={Action:'アクション',Adventure:'冒険',Comedy:'コメディ',Drama:'ドラマ',Ecchi:'お色気',Fantasy:'ファンタジー',Horror:'ホラー','Mahou Shoujo':'魔法少女',Mecha:'ロボット',Music:'音楽',Mystery:'ミステリー',Psychological:'サイコ',Romance:'恋愛','Sci-Fi':'SF','Slice of Life':'日常',Sports:'スポーツ',Supernatural:'超常',Thriller:'サスペンス'};
+const DAYS=['日','月','火','水','木','金','土'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+function jstNow(){return new Date(Date.now()+9*3600e3)}
+function current(){const d=jstNow();return{y:d.getUTCFullYear(),s:SEAS[Math.floor(d.getUTCMonth()/3)]}}
+let cur=current(), view=store.get('view','list'), data=[];
+const pref=store.get('pref',{});
+for(const k of ['fmt','sort'])if(pref[k])$('#'+k).value=pref[k];
+if(pref.jp===false)$('#jp').checked=false;
+if(pref.prime)$('#prime').checked=true;
+
+// 旧形式のキャッシュを消す（取り直せるデータだけ。マークや設定には触れない）
+try{for(const k of Object.keys(localStorage))if(/^c[23]?_[A-Z]+\d{4}$|^mk_cache2?$/.test(k))localStorage.removeItem(k)}catch{}
+const FIELDS=`id siteUrl title{native romaji} format episodes status season seasonYear startDate{year month day} genres studios(isMain:true){nodes{name}} nextAiringEpisode{airingAt episode} airingSchedule(perPage:1){nodes{airingAt}} coverImage{large color} averageScore popularity countryOfOrigin externalLinks{site url language isDisabled} relations{edges{relationType node{id type}}}`;
+const Q=`query($s:MediaSeason,$y:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage}media(season:$s,seasonYear:$y,type:ANIME,isAdult:false,sort:POPULARITY_DESC){${FIELDS}}}}`;
+const QI=`query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){${FIELDS}}}}`;
+// 回数制限（429、1 分 30 回）のときは 3・10・20・30 秒…と間隔を延ばして待つ（短い間隔で聞き続けると制限が解けない）
+let limited=false;
+// 外部リンクは公式サイトの URL（m.official）だけ残して捨てる（キャッシュを小さくするため）。日本語のページを優先
+function slimLinks(m){
+  if(!m.externalLinks)return;
+  const l=m.externalLinks.filter(x=>x.site==='Official Site'&&!x.isDisabled&&/^https?:\/\//i.test(x.url||''));
+  const o=l.find(x=>x.language==='Japanese')||l.find(x=>!x.language)||l[0];
+  if(o)m.official=o.url;
+  delete m.externalLinks;
+}
+async function gql(query,variables){
+  for(let n=0;;n++){
+    const r=await fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query,variables})});
+    if(r.status===429){if(!limited){limited=true;if(view==='rec')render()}await new Promise(r=>setTimeout(r,[3e3,1e4,2e4][n]||3e4));continue}
+    limited=false;
+    const j=await r.json();
+    if(!j.data)throw new Error(j.errors?.[0]?.message||'取得エラー');
+    j.data.Page?.media?.forEach(slimLinks);
+    return j.data;
+  }
+}
+// 作品のクール（"FALL2026" の形）。AniList にクールがなければ開始月から決める
+function seasonKey(m){
+  if(m.season&&m.seasonYear)return m.season+m.seasonYear;
+  const s=m.startDate;return s?.year&&s.month?SEAS[Math.floor((s.month-1)/3)]+s.year:'';
+}
+const seasonName=k=>{const s=k.replace(/\d+$/,''),y=k.slice(s.length);return `${y}年 ${JA[s]}（${MON[s]}月期）`};
+
+// 見出しの「年」「期」の選択欄。年は 1963 年（AniList でクール付きのテレビアニメが始まる年）〜来年。
+// ◀ ▶ で範囲外に出たときはその年も足す
+const FIRST_YEAR=1963;
+function showSeason(){
+  const ys=$('#ysel'),last=Math.max(current().y+1,cur.y),first=Math.min(FIRST_YEAR,cur.y);
+  if(ys.options.length!==last-first+1||Number(ys.options[0]?.value)!==last){
+    let h='';for(let y=last;y>=first;y--)h+=`<option value="${y}">${y}年</option>`;ys.innerHTML=h;
+  }
+  ys.value=String(cur.y);$('#ssel').value=cur.s;
+  document.title=`${cur.y}年 ${JA[cur.s]}アニメ（${MON[cur.s]}月期） - 今期アニメ一覧`;
+}
+// 1 クール分の作品を取る（1 時間キャッシュ）
+async function fetchSeason(y,s){
+  const k='c4_'+s+y,c=store.get(k,null);
+  if(c&&Date.now()-c.t<3600e3)return c.d;
+  let all=[],p=1;
+  while(true){
+    const d=await gql(Q,{s,y,p});
+    all.push(...d.Page.media);
+    if(!d.Page.pageInfo.hasNextPage||p>=6)break;p++;
+  }
+  store.set(k,{t:Date.now(),d:all});return all;
+}
+async function load(){
+  const key=cur.s+cur.y;
+  showSeason();
+  const c=current();$('#now').hidden=(c.y===cur.y&&c.s===cur.s);
+  const cache=store.get('c4_'+key,null);
+  if(cache&&Date.now()-cache.t<3600e3){data=cache.d;render();return}
+  if(view!=='rec'){$('#out').innerHTML='<div class="msg">読み込み中…</div>';$('#stat').textContent=''}
+  try{
+    const all=await fetchSeason(cur.y,cur.s);
+    if(key!==cur.s+cur.y)return;
+    data=all;render();
+  }catch(e){
+    if(cache){data=cache.d;render();return}
+    if(view!=='rec')$('#out').innerHTML=`<div class="msg">データを取得できませんでした（${esc(e.message)}）。<br>ネット接続を確認して再読み込みしてください。</div>`;
+  }
+}
+
+// プライム会員特典（見放題）の作品：JustWatch（日本）の一覧を1日1回取得し、タイトルを正規化して照合する
+const norm=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[\s・:!?、。,.「」『』()\[\]【】〈〉<>~～\-−‐ー—_'"’“”♪☆★#&\/]/g,'');
+// 続編を表す末尾（norm で長音「ー」を消した後の形：クール→クル、シーズン→シズン）
+const SEQ=/(第?[\d一二三四五六七八九十]+(期|クル|部|シリズ|シズン)|\d+(st|nd|rd|th)season|season\d+|シズン\d+|\d{4})+$/;
+let prime=null,primeState='';
+async function loadPrime(){
+  // キャッシュには元のタイトルを保存し、照合用の正規化は毎回ここで行う（norm を変えても古いキャッシュとずれない）
+  const toSet=l=>new Set(l.map(norm).filter(n=>n.length>=2));
+  const c=store.get('jw_prime3',null);
+  if(c&&Date.now()-c.t<86400e3){prime=toSet(c.d);return}
+  primeState='loading';
+  try{
+    const raw=new Set();
+    for(const ot of ['SHOW','MOVIE']){let after=null;
+      for(let i=0;i<40;i++){
+        const r=await fetch('https://apis.justwatch.com/graphql',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query:`query($a:String){popularTitles(country:JP,first:100,after:$a,filter:{packages:["amp"],monetizationTypes:[FLATRATE],genres:["ani"],objectTypes:[${ot}]}){pageInfo{hasNextPage endCursor} edges{node{content(country:JP,language:"ja"){title originalTitle}}}}}`,variables:{a:after}})});
+        if(r.status===429){await new Promise(r=>setTimeout(r,3000));i--;continue}
+        const p=(await r.json()).data?.popularTitles;if(!p)throw new Error('取得エラー');
+        for(const e of p.edges)for(const t of [e.node.content?.title,e.node.content?.originalTitle])if(t)raw.add(t)
+        if(!p.pageInfo.hasNextPage)break;after=p.pageInfo.endCursor;
+      }}
+    prime=toSet([...raw]);primeState='';store.set('jw_prime3',{t:Date.now(),d:[...raw]});
+  }catch(e){if(c)prime=toSet(c.d);primeState=c?'':'error'}
+  primeCache.clear();if(data.length)render();
+}
+// タイトル照合：完全一致 → 「第2期」などを除いて一致 → 先頭がシリーズ名（4文字以上）と一致（映画は前の2つのみ）
+function findKey(m,keys){
+  const a=norm(m.title.native),b=a.replace(SEQ,'');
+  if(keys.has(a))return a;if(keys.has(b))return b;
+  // 片方がもう片方の先頭部分（「〇〇編」などの副題の有無）。短すぎる名前は誤判定しやすいので除く
+  if(m.format!=='MOVIE')for(const n of keys.keys())if((n.length>=4&&a.startsWith(n))||(b.length>=6&&n.startsWith(b)))return n;
+  return null;
+}
+const primeCache=new Map();
+function isPrime(m){
+  if(!prime)return false;
+  if(!primeCache.has(m.id))primeCache.set(m.id,findKey(m,prime)!==null);
+  return primeCache.get(m.id);
+}
+
+// 地上波・無料BS：update-tv.js が作る tv-data.js（window.TV_DATA）と照合する
+const tvMaps={},tvCache=new Map();
+function tvMap(k=cur.s+cur.y){
+  if(k in tvMaps)return tvMaps[k];
+  const l=window.TV_DATA?.seasons?.[k];if(!l)return tvMaps[k]=null;
+  const mp=new Map();
+  for(const [t,chs] of l){const n=norm(t);for(const x of [n,n.replace(SEQ,'')])if(x.length>=2&&!mp.has(x))mp.set(x,chs)}
+  return tvMaps[k]=mp;
+}
+function tvChannels(m){
+  const sk=seasonKey(m)||cur.s+cur.y,mp=tvMap(sk);if(!mp)return null;
+  const ck=sk+m.id;
+  if(!tvCache.has(ck)){const k=findKey(m,mp);tvCache.set(ck,k===null?null:mp.get(k))}
+  return tvCache.get(ck);
+}
+
+// マーク：見た（watch）と気になる（want）。それぞれ {AniList の id: {t:タイトル, k:クール}} を localStorage に保存
+// view はタブの data-v（見たは旧「マイリスト」の 'my' を引き継ぐ）
+const MARKS={
+  watch:{view:'my',name:'見た',on:'★',off:'☆'},
+  want:{view:'want',name:'気になる',on:'♥︎',off:'♡'},
+};
+const marks={watch:store.get('watch',{}),want:store.get('want',{})};
+const markOfView=v=>Object.keys(MARKS).find(k=>MARKS[k].view===v);
+// マークした作品の情報：クールをまたいで表示するため、id でまとめて AniList から取り、1 時間キャッシュ（mk_cache）
+const mkc=store.get('mk_cache3',{t:0,d:{}});
+let markState='';
+async function loadMarked(){
+  const ids=[...new Set([...Object.keys(marks.watch),...Object.keys(marks.want)])];
+  const stale=Date.now()-mkc.t>3600e3,need=stale?ids:ids.filter(id=>!mkc.d[id]);
+  if(!need.length||markState==='loading')return;
+  markState='loading';render();
+  try{
+    for(let i=0;i<need.length;i+=50){
+      const d=await gql(QI,{ids:need.slice(i,i+50).map(Number)});
+      for(const m of d.Page.media)mkc.d[m.id]=m;
+    }
+    for(const id of Object.keys(mkc.d))if(!ids.includes(id))delete mkc.d[id];
+    if(stale)mkc.t=Date.now();
+    store.set('mk_cache3',mkc);markState='';
+  }catch(e){markState='error'}
+  render();
+}
+function filtered(){
+  const q=$('#q').value.trim().toLowerCase(),f=$('#fmt').value,jp=$('#jp').checked,pr=$('#prime').checked,s=$('#sort').value;
+  let a=data.filter(m=>{
+    if(jp&&m.countryOfOrigin!=='JP')return false;
+    if(pr&&!isPrime(m))return false;
+    if(f==='TV'&&!['TV','TV_SHORT'].includes(m.format))return false;
+    if(f==='tvona'&&!['TV','TV_SHORT','ONA'].includes(m.format))return false;
+    if(q){const t=[m.title.native,m.title.romaji,m.studios.nodes[0]?.name,...m.genres,...m.genres.map(g=>GEN[g])].join(' ').toLowerCase();if(!t.includes(q))return false}
+    return true});
+  const sd=m=>(m.startDate.year||9999)*1e4+(m.startDate.month||99)*100+(m.startDate.day||99);
+  a.sort(s==='score'?(x,y)=>(y.averageScore||0)-(x.averageScore||0):s==='start'?(x,y)=>sd(x)-sd(y):s==='title'?(x,y)=>(x.title.native||'').localeCompare(y.title.native||'','ja'):(x,y)=>y.popularity-x.popularity);
+  return a;
+}
+function airTs(m){return m.nextAiringEpisode?.airingAt||m.airingSchedule?.nodes?.[0]?.airingAt||0}
+function jst(ts){const d=new Date(ts*1000+9*3600e3);return{day:d.getUTCDay(),hm:String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'),md:(d.getUTCMonth()+1)+'/'+d.getUTCDate(),min:d.getUTCHours()*60+d.getUTCMinutes()}}
+function until(ts){const s=ts-Date.now()/1000;if(s<0)return'';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600);return d?`あと${d}日${h}時間`:`あと${h}時間${Math.floor(s%3600/60)}分`}
+
+function markBtns(m){
+  return Object.entries(MARKS).map(([k,d])=>{const on=!!marks[k][m.id];
+    return `<button class="w ${k}${on?' on':''}" data-id="${m.id}" data-mark="${k}" aria-pressed="${on}" aria-label="${d.name}" title="${on?`「${d.name}」を外す`:`「${d.name}」にする`}">${on?d.on:d.off}</button>`}).join('');
+}
+
+// シリーズ：前作（PREQUEL）・続編（SEQUEL）を順にたどって全シーズンを集める。
+// 番外編・劇場版など（SIDE_STORY ほか）は本編の各作品から 1 段だけ拾い、ダイアログのチェックで表示する
+const MAIN=new Set(['PREQUEL','SEQUEL']);
+const REL={SIDE_STORY:'番外編',SPIN_OFF:'スピンオフ',ALTERNATIVE:'別版',SUMMARY:'総集編',COMPILATION:'総集編',PARENT:'本編'};
+const hasSeries=m=>(m.relations?.edges||[]).some(e=>e.node.type==='ANIME'&&MAIN.has(e.relationType));
+const seriesCache=new Map(),seen=new Map();
+async function getSeries(id){
+  if(seriesCache.has(id))return seriesCache.get(id);
+  const got=new Map(),side=new Map();let front=[id];
+  while(front.length&&got.size<60){
+    const d=await gql(QI,{ids:front});const next=[];
+    for(const m of d.Page.media){
+      got.set(m.id,m);seen.set(m.id,m);
+      for(const e of m.relations?.edges||[]){
+        if(e.node.type!=='ANIME')continue;
+        if(MAIN.has(e.relationType))next.push(e.node.id);
+        else if(REL[e.relationType]&&!side.has(e.node.id))side.set(e.node.id,REL[e.relationType]);
+      }
+    }
+    front=[...new Set(next)].filter(x=>!got.has(x)).slice(0,50);
+  }
+  const sids=[...side.keys()].filter(x=>!got.has(x)).slice(0,50),sideList=[];
+  if(sids.length){const d=await gql(QI,{ids:sids});for(const m of d.Page.media){seen.set(m.id,m);sideList.push({m,rel:side.get(m.id)})}}
+  const r={main:[...got.values()],side:sideList};seriesCache.set(id,r);return r;
+}
+let srId=null,focusId=null;
+async function openSeries(id){
+  srId=id;const dlg=$('#series');
+  $('#srside').checked=!!store.get('srside',false);
+  $('#srt').textContent='シリーズ';$('#srlist').innerHTML='<div class="msg">読み込み中…</div>';
+  if(!dlg.open)dlg.showModal();
+  try{const s=await getSeries(id);if(srId===id)drawSeries()}
+  catch(e){if(srId===id)$('#srlist').innerHTML=`<div class="msg">取得できませんでした（${esc(e.message)}）</div>`}
+}
+function drawSeries(){
+  const s=seriesCache.get(srId);if(!s)return;
+  const sd=m=>(m.startDate?.year||9999)*1e4+(m.startDate?.month||99)*100+(m.startDate?.day||99);
+  const items=s.main.map(m=>({m,rel:''}));
+  if($('#srside').checked)items.push(...s.side);
+  items.sort((a,b)=>sd(a.m)-sd(b.m));
+  const first=[...s.main].sort((a,b)=>sd(a)-sd(b))[0];
+  $('#srt').textContent=`シリーズ：${first?.title.native||first?.title.romaji||''}（本編${s.main.length}作品）`;
+  $('#srlist').innerHTML=`<ul>${items.map(({m,rel})=>{const k=seasonKey(m),me=m.id===srId;
+    return `<li class="sri${me?' cur':''}"><img src="${esc(m.coverImage?.large)}" alt="" loading="lazy">
+<div><div class="srn">${esc(m.title.native||m.title.romaji)}</div>
+<div class="meta">${esc(FMT[m.format]||m.format||'')} ・ ${k?seasonName(k):'時期不明'}${m.episodes?` ・ 全${m.episodes}話`:''}${me?' ・ <b>この作品</b>':rel?` ・ <b>${esc(rel)}</b>`:''}</div></div>
+<div class="sra">${markBtns(m)}${k?`<button class="go" data-go="${m.id}">この期へ</button>`:''}</div></li>`}).join('')}</ul>`+
+    (s.side.length?'':'<p class="meta srnote">番外編・劇場版などの登録はありません。</p>');
+}
+// 「この期へ」：そのクールの一覧に移り、その作品のカードまで動かして目立たせる
+function goTo(m){
+  const k=seasonKey(m),s=k.replace(/\d+$/,''),y=Number(k.slice(s.length));
+  $('#series').close();focusId=m.id;
+  if(markOfView(view)||view==='rec'){view='list';store.set('view',view)}
+  $('#q').value='';cur={y,s};load();
+}
+function focusCard(){
+  if(!focusId)return;
+  const el=document.querySelector(`.cw[data-id="${focusId}"]`);
+  if(el){
+    focusId=null;
+    // 別のクールへ飛んだ直後なので、アニメーションなしで一気に移動する（画像の読み込みでずれないよう少し後にもう一度合わせる）
+    el.scrollIntoView({block:'center'});setTimeout(()=>{if(el.isConnected)el.scrollIntoView({block:'center'})},400);
+    el.classList.add('hl');setTimeout(()=>el.classList.remove('hl'),3000);
+  }else if(data.some(m=>m.id===focusId)){
+    focusId=null;$('#stat').textContent+='（選んだ作品は、今の絞り込み〔形式・日本のみ・プライム〕では表示されていません）';
+  }
+}
+function toggleMark(b){
+  const id=b.dataset.id,k=b.dataset.mark,l=marks[k],m=data.find(x=>String(x.id)===id)||mkc.d[id]||seen.get(Number(id));
+  if(!l)return;
+  if(l[id]?.r&&!confirm(`「見た」を外すと、採点（${l[id].r}点）も消えます。外しますか？`))return;
+  if(l[id])delete l[id];
+  else if(m){l[id]={t:m.title.native||m.title.romaji,k:seasonKey(m)||cur.s+cur.y};mkc.d[id]=m;store.set('mk_cache3',mkc)}
+  store.set(k,l);render();
+  if($('#series').open)drawSeries();
+}
+
+function card(m){
+  const st=m.startDate,start=st.month?`${st.month}/${st.day||'?'}〜`:'';
+  const n=m.nextAiringEpisode,j=n?jst(n.airingAt):null;
+  const eps=m.episodes?`全${m.episodes}話`:'';
+  const stat=m.status==='FINISHED'?'放送終了':m.status==='NOT_YET_RELEASED'?'放送前':'';
+  const tv=tvChannels(m),svc=[tv&&`<span class="tv" title="${esc(tv.join('・'))}">テレビ</span>`,isPrime(m)&&'<span class="pv">プライム</span>',
+    m.official&&`<a class="of" href="${esc(m.official)}" target="_blank" rel="noopener" title="公式サイトを開く" aria-label="公式サイト">公式↗</a>`].filter(Boolean);
+  return `<div class="cw" data-id="${m.id}"><div class="card" style="--c:${esc(m.coverImage.color||'#888')}">
+<img loading="lazy" src="${esc(m.coverImage.large)}" alt="">
+<div class="b"><h3><a class="ttl" href="${esc(m.siteUrl)}" target="_blank" rel="noopener">${esc(m.title.native||m.title.romaji)}</a></h3>
+<div class="meta">${esc(FMT[m.format]||m.format||'')} ・ ${esc(m.studios.nodes[0]?.name||'制作未定')}</div>
+${svc.length?`<div class="meta svc">${svc.join('')}</div>`:''}
+<div class="meta">${esc([start,eps,stat].filter(Boolean).join(' ・ '))}${m.averageScore?` ・ <span class="score">★${m.averageScore}</span>`:''}</div>
+${n?`<div class="next">第${n.episode}話 ${DAYS[j.day]}曜 ${j.hm}（${j.md}）<br><span class="meta">${until(n.airingAt)}</span></div>`:''}
+<div class="tags">${m.genres.slice(0,4).map(g=>`<span>${esc(GEN[g]||g)}</span>`).join('')}</div>
+</div></div>${hasSeries(m)?`<button class="sr" data-sr="${m.id}" title="前作・続編を見る">シリーズ</button>`:''}<div class="marks">${markBtns(m)}${rateSel(m)}</div></div>`;
+}
+
+function render(){
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const mk=markOfView(view);
+  document.querySelector('.bar').hidden=document.querySelector('.season').hidden=!!mk||view==='rec';
+  if(mk)return markView(mk);
+  if(view==='rec')return recView();
+  showSeason();
+  const notes=[$('#prime').checked&&primeState==='loading'?'プライムの配信情報を読み込み中…':'',primeState==='error'?'プライムの配信情報を取得できませんでした':'',data.length&&!tvMap()?'このクールのテレビ放送情報はありません':''].filter(Boolean);
+  const a=filtered();
+  $('#stat').textContent=`${a.length}作品${notes.length?'（'+notes.join('／')+'）':''}`;
+  if(!a.length){$('#out').innerHTML=`<div class="msg">該当する作品がありません${$('#prime').checked?'<br>（プライムの判定は JustWatch の情報をタイトルで照合しています）':''}</div>`;return}
+  if(view==='list')$('#out').innerHTML=`<div class="grid">${a.map(card).join('')}</div>`;
+  else week(a);
+  focusCard();
+}
+// 「見た」「気になる」：クールに関係なく全件を、新しいクールから順に見出し付きで並べる。
+// 各クールの中は、放送中（次回放送あり）を曜日・時刻順に先に、ほかは放送開始日順
+// 「見た」の採点（1〜10点、0.5点刻み）：marks.watch[id].r に保存。見たが付いている作品のカードだけに出す
+function rateSel(m){
+  const w=marks.watch[m.id];if(!w)return'';
+  let o=`<option value="">採点</option>`;for(let i=20;i>=2;i--){const v=i/2;o+=`<option value="${v}"${w.r===v?' selected':''}>${v}点</option>`}
+  return `<select class="rate${w.r?' set':''}" data-id="${m.id}" aria-label="採点（1〜10点、0.5点刻み）" title="採点（1〜10点、0.5点刻み）">${o}</select>`;
+}
+let msort=store.get('msort','time');
+const mgenre=store.get('mgenre',{});
+// マークのバックアップ：見た・気になる（採点を含む）を JSON ファイルに書き出し／読み込み。
+// ブラウザや開き方（file:// と http://localhost など）ごとに localStorage が別なので、移すときに使う
+const BACKUP=`<div class="backup">マークのバックアップ（見た・気になる・採点）：<button data-bk="export">ファイルに書き出す</button><label class="bkin">ファイルから読み込む<input type="file" accept=".json,application/json" data-bk="import" class="vh"></label></div>`;
+function exportMarks(){
+  const d=jstNow(),ymd=`${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,'0')}${String(d.getUTCDate()).padStart(2,'0')}`;
+  const blob=new Blob([JSON.stringify({app:'anime-season',version:1,exported:new Date().toISOString(),watch:marks.watch,want:marks.want},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`anime-marks-${ymd}.json`;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+// 読み込みは「足し合わせ」：すでにあるマークは消さず、ないものだけ追加。採点は手元に無いときだけ取り込む
+async function importMarks(file){
+  let d;try{d=JSON.parse(await file.text())}catch{alert('読み込めませんでした（JSON ファイルではありません）');return}
+  if(!d||typeof d!=='object'||(!d.watch&&!d.want)){alert('マークのバックアップファイルではありません');return}
+  let add=0,rate=0;const cnt={watch:0,want:0};
+  for(const k of ['watch','want']){
+    const src=d[k];if(!src||typeof src!=='object')continue;
+    for(const [id,v] of Object.entries(src)){
+      if(!/^\d+$/.test(id)||!v||typeof v!=='object')continue;
+      const e={t:String(v.t??''),k:/^[A-Z]+\d{4}$/.test(v.k)?v.k:''};
+      if(k==='watch'&&typeof v.r==='number'&&Number.isInteger(v.r*2)&&v.r>=1&&v.r<=10)e.r=v.r;
+      const ex=marks[k][id];
+      if(!ex){marks[k][id]=e;add++}else if(e.r&&!ex.r){ex.r=e.r;rate++}
+      cnt[k]++;
+    }
+    store.set(k,marks[k]);
+  }
+  alert(`読み込みました：見た ${cnt.watch}件・気になる ${cnt.want}件（うち新しく追加 ${add}件${rate?`、採点を追加 ${rate}件`:''}）。\nもともとあったマークはそのまま残しています。`);
+  render();loadMarked();
+}
+function markView(mk){
+  const d=MARKS[mk],ids=Object.keys(marks[mk]);
+  document.title=`${d.name} - 今期アニメ一覧`;
+  const all=ids.map(id=>mkc.d[id]).filter(Boolean);
+  const note=markState==='loading'?'（読み込み中…）':markState==='error'?'（一部の作品情報を取得できませんでした）':'';
+  if(!ids.length){$('#stat').textContent=`「${d.name}」 0作品`;$('#out').innerHTML=`<div class="msg">「${d.name}」はまだありません。<br>一覧や曜日別で作品の ${d.off} を押すと追加できます。</div>`+BACKUP;return}
+  if(!all.length){$('#stat').textContent=`「${d.name}」 全${ids.length}作品${note}`;$('#out').innerHTML='<div class="msg">読み込み中…</div>';return}
+  // ジャンルの絞り込み：登録作品にあるジャンルを多い順にタブで出す（マークごとに選択を保存）
+  const gc=new Map();for(const m of all)for(const g of m.genres||[])gc.set(g,(gc.get(g)||0)+1);
+  let g=mgenre[mk]||'';if(g&&!gc.has(g))g='';
+  const a=g?all.filter(m=>(m.genres||[]).includes(g)):all;
+  $('#stat').textContent=`「${d.name}」 ${g?`${GEN[g]||g} ${a.length}作品／`:''}全${ids.length}作品${note}`;
+  const gl=[...gc.entries()].sort((x,y)=>y[1]-x[1]||(GEN[x[0]]||x[0]).localeCompare(GEN[y[0]]||y[0],'ja'));
+  const gtabs=`<div class="gtabs" role="group" aria-label="ジャンル"><button data-g="" class="${g?'':'on'}" aria-pressed="${!g}">すべて <small>${all.length}</small></button>${gl.map(([k,n])=>`<button data-g="${esc(k)}" class="${g===k?'on':''}" aria-pressed="${g===k}">${esc(GEN[k]||k)} <small>${n}</small></button>`).join('')}</div>`;
+  const groups=new Map();
+  for(const m of a){const k=seasonKey(m)||'?';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(m)}
+  const ord=k=>k==='?'?-1:Number(k.replace(/\D/g,''))*10+SEAS.indexOf(k.replace(/\d+$/,''));
+  const sd=m=>(m.startDate.year||9999)*1e4+(m.startDate.month||99)*100+(m.startDate.day||99);
+  const wk=m=>{const t=m.nextAiringEpisode?.airingAt;if(!t)return 1e9;const j=jst(t);return((j.day+6)%7)*1440+j.min};
+  // 「見た」だけ、時系列（クール別）と採点順（点数別）を切り替えられる
+  const byScore=mk==='watch'&&msort==='score';
+  const sw=mk==='watch'?`<div class="msort" role="group" aria-label="並び順">並び順：<button data-ms="time" class="${byScore?'':'on'}" aria-pressed="${!byScore}">時系列</button><button data-ms="score" class="${byScore?'on':''}" aria-pressed="${byScore}">採点順</button></div>`:'';
+  let html;
+  if(byScore){
+    const sc=new Map();
+    for(const m of a){const r=marks.watch[m.id]?.r||0;if(!sc.has(r))sc.set(r,[]);sc.get(r).push(m)}
+    // 同じ点数の中は新しいクールが先
+    html=[...sc.keys()].sort((x,y)=>(y||-1)-(x||-1)).map(r=>{
+      const l=sc.get(r).sort((x,y)=>ord(seasonKey(y)||'?')-ord(seasonKey(x)||'?')||sd(y)-sd(x));
+      return `<section class="day"><h2>${r?r+'点':'未採点'}<small>${l.length}作品</small></h2><div class="grid">${l.map(card).join('')}</div></section>`}).join('');
+  }else{
+    html=[...groups.keys()].sort((x,y)=>ord(y)-ord(x)).map(k=>{
+      const l=groups.get(k).sort((x,y)=>wk(x)-wk(y)||sd(x)-sd(y));
+      return `<section class="day"><h2>${k==='?'?'時期不明':seasonName(k)}<small>${l.length}作品</small></h2><div class="grid">${l.map(card).join('')}</div></section>`}).join('');
+  }
+  $('#out').innerHTML=gtabs+sw+html+BACKUP;
+  // 横スクロールするジャンルタブで、選択中のタブが見える位置に寄せる
+  const gt=$('.gtabs'),on=gt?.querySelector('button.on');
+  if(on&&g)gt.scrollLeft=Math.max(0,on.offsetLeft-gt.offsetLeft-gt.clientWidth/2+on.offsetWidth/2);
+}
+function week(a){
+  const by=Array.from({length:8},()=>[]);
+  for(const m of a){const t=airTs(m);if(!t||m.format==='MOVIE')by[7].push(m);else by[jst(t).day].push(m)}
+  const order=[1,2,3,4,5,6,0,7],today=jstNow().getUTCDay();
+  $('#out').innerHTML=order.filter(i=>by[i].length).map(i=>{
+    const l=by[i].sort((x,y)=>jst(airTs(x)).min-jst(airTs(y)).min);
+    return `<section class="day"><h2>${i===7?'曜日不明・映画など':DAYS[i]+'曜日'}${i===today?' <small>今日</small>':''}<small>${l.length}作品</small></h2><div class="grid">${l.map(card).join('')}</div></section>`}).join('');
+}
+
+// おすすめ：見た（採点で重み付け）・気になるの作品から好みを割り出し、次の期（または今期）の作品に点を付けて並べる。
+// 好みはマークから毎回その場で計算し、外部には送らない（AniList へは作品の id で問い合わせるだけ）
+// TAGS は好みの判定に使う AniList のタグ（理由の表示用の日本語名）。「男性主人公」など多くの作品に付くだけのものは入れない
+const TAGS={Isekai:'異世界',Reincarnation:'転生',Magic:'魔法',Medieval:'中世風の世界','Urban Fantasy':'現代ファンタジー',Swordplay:'剣戟','Super Power':'異能力','Martial Arts':'格闘',Dungeon:'ダンジョン',Demons:'悪魔・魔族',Monster:'怪物',Dragons:'ドラゴン',Gods:'神々',Youkai:'妖怪',Ghost:'幽霊',Vampire:'吸血鬼',Witch:'魔女',Elf:'エルフ',Kaiju:'怪獣',Aliens:'宇宙人',Robots:'ロボット',Space:'宇宙',Military:'軍事',War:'戦争',Politics:'政治',Guns:'銃撃戦',Assassins:'暗殺者',Yakuza:'ヤクザ',Gangs:'抗争',Delinquents:'不良',Crime:'犯罪',Detective:'探偵',Revenge:'復讐',Survival:'サバイバル','Death Game':'デスゲーム',Gore:'流血描写',Tragedy:'悲劇',Philosophy:'哲学的',Historical:'歴史もの',Samurai:'侍',Ninja:'忍者','Anti-Hero':'ダークヒーロー',Henshin:'変身',Superhero:'ヒーロー','Time Manipulation':'時間操作','Time Skip':'時間経過',Dystopian:'ディストピア','Post-Apocalyptic':'終末世界',Conspiracy:'陰謀','Video Games':'ゲーム','Virtual World':'仮想世界',School:'学園','School Club':'部活','Coming of Age':'成長もの',Bullying:'いじめ','Love Triangle':'三角関係','Female Harem':'ハーレム','Male Harem':'逆ハーレム',Yuri:'百合',"Boys' Love":'BL',Gyaru:'ギャル',Tsundere:'ツンデレ',Kuudere:'クーデレ',Cosplay:'コスプレ','Otaku Culture':'オタク文化',Villainess:'悪役令嬢','Ojou-sama':'お嬢様',Maids:'メイド','Surreal Comedy':'シュールな笑い',Slapstick:'ドタバタ',Parody:'パロディ',Satire:'風刺','Found Family':'疑似家族','Family Life':'家族',Work:'仕事もの',Office:'オフィス',College:'大学',Teacher:'教師',Food:'料理・食べもの',Iyashikei:'癒やし系',Animals:'動物',Travel:'旅',Rural:'田舎',Band:'バンド',Idol:'アイドル','Rock Music':'ロック',Drawing:'絵・創作',Medicine:'医療',Economics:'経済',Agriculture:'農業',Athletics:'運動部',Basketball:'バスケ',Baseball:'野球',Football:'サッカー',Volleyball:'バレー',Boxing:'ボクシング',Kemonomimi:'獣耳',Shapeshifting:'変化・変身能力',Cult:'教団・信仰'};
+// relations を入れ子にして、1 回の問い合わせで前作を 3 段先まで取る（AniList の回数制限対策）
+const RELS='relations{edges{relationType node{id type relations{edges{relationType node{id type relations{edges{relationType node{id type}}}}}}}}}';
+const QT=`query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id tags{name rank isMediaSpoiler isGeneralSpoiler} ${RELS}}}}`;
+const QC=`query($ids:[Int]){Page(perPage:50){media(id_in:$ids){id ${RELS}}}}`;
+// rec_cache：d＝作品 id → {t:使うタグ, r:番外編・本編などの id}、c＝作品 id → 前作の id の配列。1 日キャッシュ
+const rcc=store.get('rec_cache',{});if(!rcc.c){rcc.t=0;rcc.d={};rcc.c={}}
+let recNext=true,recAll=false,recState='',recPool={k:'',l:[]},recRun=0;
+const recSeason=()=>{const c=current();if(!recNext)return c;const i=SEAS.indexOf(c.s)+1;return i>3?{y:c.y+1,s:SEAS[0]}:{y:c.y,s:SEAS[i]}};
+const relIds=(m,types)=>(m.relations?.edges||[]).filter(e=>e.node.type==='ANIME'&&types.includes(e.relationType)).map(e=>e.node.id);
+function putChain(m){
+  if(!m.relations)return;
+  rcc.c[m.id]=relIds(m,['PREQUEL']);
+  for(const e of m.relations.edges||[])if(e.node.type==='ANIME'&&e.relationType==='PREQUEL')putChain(e.node);
+}
+async function recFetch(query,ids,has,put){
+  const need=[...new Set(ids.map(Number))].filter(id=>!has[id]);
+  for(let i=0;i<need.length;i+=50){
+    const part=need.slice(i,i+50),d=await gql(query,{ids:part});
+    for(const m of d.Page.media){put(m);putChain(m)}
+    for(const id of part){rcc.c[id]??=[];if(!has[id])put({id})} // 返ってこなかった id を何度も聞き直さない
+  }
+}
+const recInfo=ids=>recFetch(QT,ids,rcc.d,m=>{rcc.d[m.id]={t:(m.tags||[]).filter(t=>TAGS[t.name]&&t.rank>=50&&!t.isMediaSpoiler&&!t.isGeneralSpoiler).map(t=>t.name),
+  r:relIds(m,['PARENT','SIDE_STORY','SPIN_OFF','ALTERNATIVE'])}});
+async function loadRec(){
+  const run=++recRun,{y,s}=recSeason(),k=s+y;
+  if(recPool.k!==k)recPool={k,l:[]};
+  recState='loading';render();
+  try{
+    await loadMarked();
+    const l=await fetchSeason(y,s);if(run!==recRun)return;
+    for(const m of l)seen.set(m.id,m);
+    if(Date.now()-rcc.t>86400e3){rcc.d={};rcc.c={};rcc.t=Date.now()}
+    const pool=l.filter(m=>m.countryOfOrigin==='JP'&&['TV','TV_SHORT','ONA'].includes(m.format));
+    await recInfo([...Object.keys(marks.watch),...Object.keys(marks.want),...pool.map(m=>m.id)]);
+    // 前作を最初の期までたどる（第4期で、見たのが第1期だけでも「続き」とわかるように）
+    for(let i=0;i<10;i++){
+      const open=[...new Set(pool.flatMap(m=>ancestors(m.id)))].filter(id=>!rcc.c[id]);
+      if(!open.length)break;await recFetch(QC,open,rcc.c,()=>{});
+    }
+    if(run!==recRun)return;
+    store.set('rec_cache',rcc);recPool={k,l:pool};recState='';
+  }catch(e){if(run!==recRun)return;recState='error'}
+  if(view==='rec')render();
+}
+// 前作を近い順に並べた id の一覧
+function ancestors(id){
+  const out=[],q=[...(rcc.c[id]||[])],done=new Set([id]);
+  while(q.length){const x=q.shift();if(done.has(x))continue;done.add(x);out.push(x);q.push(...(rcc.c[x]||[]))}
+  return out;
+}
+const feats=m=>[...(m.genres||[]).map(g=>'g:'+g),...(rcc.d[m.id]?.t||[]).map(t=>'t:'+t)];
+const featName=f=>f[0]==='g'?GEN[f.slice(2)]||f.slice(2):TAGS[f.slice(2)];
+// 好みの分析：各作品の重みは、見た=1（採点があれば自分の平均との差で 0.1〜2.2）、気になる=0.7
+function taste(pool){
+  const inPool=new Set(pool.map(m=>String(m.id))),rs=Object.values(marks.watch).map(w=>w.r).filter(Boolean);
+  const avg=rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:0,items=[];
+  for(const id of new Set([...Object.keys(marks.watch),...Object.keys(marks.want)])){
+    const m=mkc.d[id];if(!m||inPool.has(id))continue; // 候補そのものは、自分で自分を押し上げるので外す
+    const w=marks.watch[id];
+    items.push({m,r:w?.r||0,seen:!!w,w:!w?.7:w.r?Math.min(2.2,Math.max(.1,1+(w.r-avg)*.4)):1,f:new Set(feats(m))});
+  }
+  const W=items.reduce((a,x)=>a+x.w,0)||1,share=new Map(),df=new Map();
+  for(const x of items)for(const f of x.f)share.set(f,(share.get(f)||0)+x.w/W);
+  const all=[...items.map(x=>x.f),...pool.map(m=>new Set(feats(m)))];
+  for(const s of all)for(const f of s)df.set(f,(df.get(f)||0)+1);
+  const idf=f=>Math.log((all.length+1)/((df.get(f)||0)+.5)); // どの作品にもある特徴ほど軽くする
+  return{items,avg,rated:rs.length,share,idf};
+}
+// 1 作品の点数と理由。ジャンル・テーマの好み＋似ている作品＋制作会社＋人気（弱め）
+function recScore(m,T,maxPop){
+  const f=feats(m),val=x=>(T.share.get(x)||0)*T.idf(x);
+  const part=p=>{const l=f.filter(x=>x[0]===p);return l.length?l.reduce((a,x)=>a+val(x),0)/Math.sqrt(l.length):0};
+  const norm2=l=>Math.sqrt([...l].reduce((a,x)=>a+T.idf(x)**2,0))||1;
+  const sims=T.items.map(x=>({x,s:f.filter(y=>x.f.has(y)).reduce((a,y)=>a+T.idf(y)**2,0)/(norm2(f)*norm2(x.f))})).sort((a,b)=>b.s*b.x.w-a.s*a.x.w);
+  const st=m.studios.nodes[0]?.name,sw=st?T.items.filter(x=>x.m.studios.nodes[0]?.name===st&&x.w>=.7):[];
+  const score=part('g')*1.2+part('t')*1.2+sims.slice(0,3).reduce((a,o)=>a+o.s*o.x.w,0)/3+Math.min(sw.length,3)*.08+.3*Math.log1p(m.popularity||0)/Math.log1p(maxPop||1);
+  const why=[],top=p=>f.filter(x=>x[0]===p&&(T.share.get(x)||0)>=(p==='g'?.2:.08)).sort((a,b)=>val(b)-val(a)).slice(0,3).map(featName);
+  const g=top('g'),t=top('t'),near=sims.find(o=>o.s>=.4&&o.x.w>=.7);
+  if(g.length)why.push(`よく選ぶジャンル：${g.join('・')}`);
+  if(t.length)why.push(`よく選ぶテーマ：${t.join('・')}`);
+  if(near)why.push(`「${near.x.m.title.native}」${near.x.r?`（${near.x.r}点）`:''}と傾向が近い`);
+  if(sw.length)why.push(`「${sw[0].m.title.native}」と同じ制作会社`);
+  return{m,score,why};
+}
+function recView(){
+  const {y,s}=recSeason(),name=`${y}年 ${JA[s]}（${MON[s]}月期）`;
+  document.title='おすすめ - 今期アニメ一覧';
+  const sw=`<div class="msort" role="group" aria-label="対象の期">対象：<button data-rec="next" class="${recNext?'on':''}" aria-pressed="${recNext}">次の期</button><button data-rec="now" class="${recNext?'':'on'}" aria-pressed="${!recNext}">今期</button></div>`;
+  const busy=recState==='loading'||markState==='loading',put=(t,h)=>{$('#stat').textContent=t;$('#out').innerHTML=sw+h};
+  if(!Object.keys(marks.watch).length&&!Object.keys(marks.want).length)return put('おすすめ','<div class="msg">まだ傾向を分析できません。<br>見た作品に ☆、気になる作品に ♡ を付けると、おすすめが出ます。</div>');
+  if(!recPool.l.length)return put(`おすすめ ${name}`,`<div class="msg">${busy?limited?'AniList の回数制限のため、少し待ってから続けます（1分ほど）…':'傾向を分析中…':recState==='error'?'データを取得できませんでした。<br><button class="more" data-rec="retry">もう一度試す</button>':'この期の作品はまだ登録されていません'}</div>`);
+  const pool=recPool.l,T=taste(pool),maxPop=Math.max(...pool.map(m=>m.popularity||0));
+  const cont=[],fresh=[],late=[];
+  for(const m of pool){
+    if(marks.watch[m.id])continue; // もう「見た」にした作品は出さない
+    const o=recScore(m,T,maxPop),an=ancestors(m.id),hit=an.find(x=>marks.watch[x]);
+    const nm=id=>`「${marks.watch[id].t}」${marks.watch[id].r?`（${marks.watch[id].r}点）`:''}`;
+    const rel=hit?0:(rcc.d[m.id]?.r||[]).find(x=>marks.watch[x]);
+    if(hit||rel){
+      const id=hit||rel,r=marks.watch[id].r;
+      o.score+=((r||T.avg||7)-5)*.5+(hit?1:0);
+      o.why=[hit?`見た作品の続き：${nm(id)}`:`見た作品の関連作：${nm(id)}`];
+      if(hit&&an[0]!==hit&&!(rcc.c[m.id]||[]).includes(hit))o.why.push('間のシーズンに「見た」が付いていません');
+      cont.push(o);
+    }else if(an.length){
+      const w=an.find(x=>marks.want[x]);
+      if(w){o.score+=1;o.why.unshift(`前作「${marks.want[w].t}」が気になるに入っています`)}
+      late.push(o);
+    }else fresh.push(o);
+  }
+  for(const l of [cont,fresh,late])l.sort((a,b)=>b.score-a.score);
+  // 傾向のまとめ
+  const stat=p=>[...T.share.keys()].filter(f=>f[0]===p).map(f=>{const l=T.items.filter(x=>x.f.has(f)),r=l.filter(x=>x.r);return{f,n:l.length,a:r.length>=2?r.reduce((a,x)=>a+x.r,0)/r.length:0}}).filter(o=>o.n>=2).sort((a,b)=>b.n-a.n).slice(0,6);
+  const chips=l=>l.map(o=>`<li><b>${esc(featName(o.f))}</b> ${o.n}作品${o.a?`<small>平均${o.a.toFixed(1)}点</small>`:''}</li>`).join('');
+  const gs=stat('g'),ts=stat('t'),nSeen=T.items.filter(x=>x.seen).length;
+  const sum=`<section class="taste"><h2>あなたの傾向</h2><p class="meta">見た${nSeen}作品${T.rated?`（採点${T.rated}件・平均${T.avg.toFixed(1)}点）`:''}と、気になる${T.items.length-nSeen}作品から分析</p>${gs.length?`<h3>ジャンル</h3><ul>${chips(gs)}</ul>`:''}${ts.length?`<h3>テーマ</h3><ul>${chips(ts)}</ul>`:''}${T.items.length<10?'<p class="meta">マークが少ないため、まだ大まかな結果です。</p>':''}</section>`;
+  const rc=o=>`<div class="rc">${card(o.m)}${o.why.length?`<ul class="why">${o.why.slice(0,3).map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</div>`;
+  const sec=(t,note,l,n)=>l.length?`<section class="day"><h2>${t}<small>${note}</small></h2><div class="grid">${l.slice(0,n).map(rc).join('')}</div></section>`:'';
+  const N=12,n=recAll?1e9:N;
+  put(`おすすめ ${name}${busy?limited?'（AniList の回数制限のため待っています…）':'（更新中…）':recState==='error'?'（一部を取得できませんでした）':''}`,sum+
+    sec('見た作品の続き・関連作',`${cont.length}作品`,cont,1e9)+
+    sec('新しく始まる作品',recAll||fresh.length<=N?`${fresh.length}作品・好みに近い順`:`${fresh.length}作品中 上位${N}作品`,fresh,n)+
+    (fresh.length>N?`<button class="more" data-rec="more">${recAll?`上位${N}作品だけにする`:`残り${fresh.length-N}作品も見る`}</button>`:'')+
+    sec('前作に「見た」がない続編',late.length>6?`${late.length}作品中 上位6作品`:`${late.length}作品`,late,6)+
+    '<p class="meta recnote">対象は日本のTV・配信アニメ（映画・OVAは除く）。放送前の作品は登録情報が少ないため、順位は目安です。</p>');
+}
+
+function shift(d){let i=SEAS.indexOf(cur.s)+d,y=cur.y;if(i<0){i=3;y--}if(i>3){i=0;y++}cur={y,s:SEAS[i]};load()}
+$('#prev').onclick=()=>shift(-1);$('#next').onclick=()=>shift(1);
+$('#now').onclick=()=>{cur=current();load()};
+$('#ysel').onchange=$('#ssel').onchange=()=>{cur={y:Number($('#ysel').value),s:$('#ssel').value};load()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;store.set('view',view);render();if(markOfView(view))loadMarked();if(view==='rec')loadRec()});
+const savePref=()=>store.set('pref',{fmt:$('#fmt').value,sort:$('#sort').value,jp:$('#jp').checked,prime:$('#prime').checked});
+for(const id of ['fmt','sort','jp','prime'])$('#'+id).onchange=()=>{savePref();render()};
+$('#q').oninput=render;
+$('#out').addEventListener('change',e=>{
+  if(e.target.matches('input[data-bk=import]')){const f=e.target.files?.[0];if(f)importMarks(f);return}
+  const s=e.target.closest('select.rate');if(!s)return;
+  const w=marks.watch[s.dataset.id];if(!w)return;
+  if(s.value)w.r=Number(s.value);else delete w.r;
+  store.set('watch',marks.watch);render();
+});
+$('#out').addEventListener('click',e=>{
+  const rb=e.target.closest('button[data-rec]');
+  if(rb){const a=rb.dataset.rec;if(a==='more'){recAll=!recAll;render()}else{if(a!=='retry'){recNext=a==='next';recAll=false}loadRec()}return}
+  const ms=e.target.closest('.msort button');
+  if(ms){msort=ms.dataset.ms;store.set('msort',msort);render();return}
+  if(e.target.closest('button[data-bk=export]')){exportMarks();return}
+  const gb=e.target.closest('.gtabs button');
+  if(gb){const mk=markOfView(view);if(mk){mgenre[mk]=gb.dataset.g;store.set('mgenre',mgenre);render()}return}
+  const sr=e.target.closest('button.sr');
+  if(sr){openSeries(Number(sr.dataset.sr));return}
+  const b=e.target.closest('button.w');if(!b)return;
+  e.preventDefault();toggleMark(b);
+});
+$('#series').addEventListener('click',e=>{
+  if(e.target===e.currentTarget||e.target.closest('.srx')){$('#series').close();return} // 背景か ✕ で閉じる
+  const g=e.target.closest('button.go');
+  if(g){const m=seen.get(Number(g.dataset.go));if(m)goTo(m);return}
+  const b=e.target.closest('button.w');if(b)toggleMark(b);
+});
+$('#srside').onchange=()=>{store.set('srside',$('#srside').checked);drawSeries()};
+if(window.TV_DATA?.updated)$('#tvupd').textContent=`（${window.TV_DATA.updated} 取得）`;
+// 一番上へ戻るボタン：画面の高さの半分以上スクロールしたら出す（どのタブでも共通）
+const topBtn=$('#top');
+const onScroll=()=>{topBtn.hidden=scrollY<innerHeight/2};
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+topBtn.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+loadPrime();load();if(markOfView(view))loadMarked();if(view==='rec')loadRec();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+# GitHub Pages への公開と、テレビ放送データ（tv-data.js）の週 1 回の自動更新
+name: 公開と放送データ更新
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 22 * * 0'   # 毎週月曜 7:00（日本時間）
+  workflow_dispatch:        # Actions の画面から手動でも実行できる
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node update-tv.js
+      - name: 変わっていたら保存
+        run: |
+          if git diff --quiet tv-data.js; then echo "変更なし"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "放送データを更新"
+          git push
+  deploy:
+    needs: update
+    if: always() && (needs.update.result == 'success' || needs.update.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: 公開するファイルだけ集める
+        run: mkdir _site && cp -r index.html tv-data.js manifest.webmanifest icons _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

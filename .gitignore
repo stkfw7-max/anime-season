@@ -1,0 +1,5 @@
+# 個人のデータ・メモは公開しない
+anime-marks-*.json
+CLAUDE.md
+update-tv.log
+.claude/

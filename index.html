@@ -85,7 +85,15 @@ main{padding:8px 16px 40px}
 .sr:hover{background:#000e}
 .cw.hl .card{outline:3px solid var(--acc);outline-offset:2px}
 #series{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
-#series::backdrop{background:#0009}
+#series::backdrop,#xfer::backdrop{background:#0009}
+#xfer{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
+.xfb{padding:0 16px 16px;font-size:14px;line-height:1.6}
+.xfq{display:block;width:min(300px,100%);margin:4px auto 10px;border-radius:8px;overflow:hidden}
+.xfq svg{display:block;width:100%;height:auto}
+.xfb p{margin:0 0 10px}
+.xfb .note{font-size:12px;color:var(--mute)}
+.xfa{display:flex;gap:8px;flex-wrap:wrap}
+.xfa button{height:40px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .srh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 8px 4px 16px;position:sticky;top:0;background:var(--card);z-index:1}
 .srh h2{font-size:17px;margin:0;line-height:1.3}
 .srx{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:none;color:var(--ink);font-size:20px;cursor:pointer}
@@ -173,6 +181,10 @@ footer a{color:inherit}
 <div class="srh"><h2 id="srt">シリーズ</h2><button class="srx" aria-label="閉じる">✕</button></div>
 <label class="sro"><input type="checkbox" id="srside"> 番外編・劇場版なども表示</label>
 <div id="srlist"></div>
+</dialog>
+<dialog id="xfer" aria-labelledby="xft">
+<div class="srh"><h2 id="xft">ほかの端末にマークを移す</h2><button class="srx" aria-label="閉じる">✕</button></div>
+<div class="xfb" id="xfbody"></div>
 </dialog>
 <footer>データ: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> の公開APIからリアルタイム取得。放送時刻は日本時間（配信基準の場合あり）。プライムの配信情報: <a href="https://www.justwatch.com/jp" target="_blank" rel="noopener">JustWatch</a>。テレビ（地上波・無料BS）の放送情報: <a href="https://cal.syoboi.jp/" target="_blank" rel="noopener">しょぼいカレンダー</a><span id="tvupd"></span></footer>
 </div>
@@ -355,6 +367,8 @@ async function loadMarked(){
       for(const m of d.Page.media)mkc.d[m.id]=m;
     }
     for(const id of Object.keys(mkc.d))if(!ids.includes(id))delete mkc.d[id];
+    // QR で移したマークにはタイトルが無いので、取得した作品から補う
+    for(const k of ['watch','want']){let ch=false;for(const [id,v] of Object.entries(marks[k]))if(!v.t&&mkc.d[id]){const m=mkc.d[id];v.t=m.title.native||m.title.romaji;ch=true}if(ch)store.set(k,marks[k])}
     if(stale)mkc.t=Date.now();
     store.set('mk_cache3',mkc);markState='';
   }catch(e){markState='error'}
@@ -505,7 +519,7 @@ let msort=store.get('msort','time');
 const mgenre=store.get('mgenre',{});
 // マークのバックアップ：見た・気になる（採点を含む）を JSON ファイルに書き出し／読み込み。
 // ブラウザや開き方（file:// と http://localhost など）ごとに localStorage が別なので、移すときに使う
-const BACKUP=`<div class="backup">マークのバックアップ（見た・気になる・採点）：<button data-bk="export">ファイルに書き出す</button><label class="bkin">ファイルから読み込む<input type="file" accept=".json,application/json" data-bk="import" class="vh"></label></div>`;
+const BACKUP=`<div class="backup">マークのバックアップ（見た・気になる・採点）：<button data-bk="export">ファイルに書き出す</button><label class="bkin">ファイルから読み込む<input type="file" accept=".json,application/json" data-bk="import" class="vh"></label><button data-bk="qr">QR コードでほかの端末に移す</button></div>`;
 function exportMarks(){
   const d=jstNow(),ymd=`${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,'0')}${String(d.getUTCDate()).padStart(2,'0')}`;
   const blob=new Blob([JSON.stringify({app:'anime-season',version:1,exported:new Date().toISOString(),watch:marks.watch,want:marks.want},null,1)],{type:'application/json'});
@@ -516,6 +530,9 @@ function exportMarks(){
 async function importMarks(file){
   let d;try{d=JSON.parse(await file.text())}catch{alert('読み込めませんでした（JSON ファイルではありません）');return}
   if(!d||typeof d!=='object'||(!d.watch&&!d.want)){alert('マークのバックアップファイルではありません');return}
+  mergeMarks(d);
+}
+function mergeMarks(d){
   let add=0,rate=0;const cnt={watch:0,want:0};
   for(const k of ['watch','want']){
     const src=d[k];if(!src||typeof src!=='object')continue;
@@ -531,6 +548,125 @@ async function importMarks(file){
   }
   alert(`読み込みました：見た ${cnt.watch}件・気になる ${cnt.want}件（うち新しく追加 ${add}件${rate?`、採点を追加 ${rate}件`:''}）。\nもともとあったマークはそのまま残しています。`);
   render();loadMarked();
+}
+// QR コードで移す：マーク（作品の id・クール・採点）を圧縮して公開版 URL の # の後ろに入れる。
+// # 以降はサーバーに送られないので、GitHub にもマークは残らない。開いた側で確認してから足し合わせる
+// QR コード（バイトモード、誤り訂正 L/M、型番 1〜40）。返り値は true=黒 の二次元配列（余白なし）
+const QR=(()=>{
+  const ECC={L:[-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+             M:[-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28]};
+  const BLK={L:[-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+             M:[-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49]};
+  const FMT={L:1,M:0};
+  const bit=(x,i)=>((x>>>i)&1)!==0;
+  const rawMods=v=>{let r=(16*v+128)*v+64;if(v>=2){const n=Math.floor(v/7)+2;r-=(25*n-10)*n-55;if(v>=7)r-=36}return r};
+  const dataCw=(v,e)=>Math.floor(rawMods(v)/8)-ECC[e][v]*BLK[e][v];
+  const mul=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11d);z^=((y>>>i)&1)*x}return z};
+  const divisor=d=>{const r=new Array(d).fill(0);r[d-1]=1;let root=1;for(let i=0;i<d;i++){for(let j=0;j<d;j++){r[j]=mul(r[j],root);if(j+1<d)r[j]^=r[j+1]}root=mul(root,2)}return r};
+  const remainder=(data,div)=>{const r=div.map(()=>0);for(const b of data){const f=b^r.shift();r.push(0);div.forEach((c,i)=>r[i]^=mul(c,f))}return r};
+  const alignPos=(v,size)=>{if(v===1)return[];const n=Math.floor(v/7)+2,step=Math.floor((v*8+n*3+5)/(n*4-4))*2,r=[6];for(let p=size-7;r.length<n;p-=step)r.splice(1,0,p);return r};
+  const MASK=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,
+    (x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+  function encode(text){
+    const bytes=[...new TextEncoder().encode(text)];
+    let v=1,e='L';
+    for(;;v++){if(v>40)throw new Error('QR に入りきりません');const cc=v<10?8:16;if(4+cc+bytes.length*8<=dataCw(v,'L')*8)break}
+    const cc=v<10?8:16;if(4+cc+bytes.length*8<=dataCw(v,'M')*8)e='M';
+    // データのビット列
+    const bb=[];const put=(val,n)=>{for(let i=n-1;i>=0;i--)bb.push((val>>>i)&1)};
+    put(4,4);put(bytes.length,cc);for(const b of bytes)put(b,8);
+    const cap=dataCw(v,e)*8;put(0,Math.min(4,cap-bb.length));put(0,(8-bb.length%8)%8);
+    for(let p=0xec;bb.length<cap;p^=0xec^0x11)put(p,8);
+    const data=[];for(let i=0;i<bb.length;i+=8){let x=0;for(let j=0;j<8;j++)x=x<<1|bb[i+j];data.push(x)}
+    // 誤り訂正を付けて並べ替え
+    const nb=BLK[e][v],el=ECC[e][v],raw=Math.floor(rawMods(v)/8),nShort=nb-raw%nb,shortLen=Math.floor(raw/nb),div=divisor(el);
+    const blocks=[];for(let i=0,k=0;i<nb;i++){const d=data.slice(k,k+shortLen-el+(i<nShort?0:1));k+=d.length;const ec=remainder(d,div);if(i<nShort)d.push(0);blocks.push(d.concat(ec))}
+    const cw=[];for(let i=0;i<blocks[0].length;i++)blocks.forEach((b,j)=>{if(i!==shortLen-el||j>=nShort)cw.push(b[i])});
+    // 図形
+    const size=v*4+17,mod=[...Array(size)].map(()=>new Array(size).fill(false)),fn=[...Array(size)].map(()=>new Array(size).fill(false));
+    const set=(x,y,d)=>{mod[y][x]=d;fn[y][x]=true};
+    for(let i=0;i<size;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+    for(const [cx,cy] of [[3,3],[size-4,3],[3,size-4]])for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+      const x=cx+dx,y=cy+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(x>=0&&x<size&&y>=0&&y<size)set(x,y,d!==2&&d!==4)}
+    const ap=alignPos(v,size),n=ap.length;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){if(i===0&&j===0||i===0&&j===n-1||i===n-1&&j===0)continue;
+      for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(ap[i]+dx,ap[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}
+    const fmt=m=>{const d=FMT[e]<<3|m;let r=d;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=(d<<10|r)^0x5412;
+      for(let i=0;i<=5;i++)set(8,i,bit(b,i));set(8,7,bit(b,6));set(8,8,bit(b,7));set(7,8,bit(b,8));for(let i=9;i<15;i++)set(14-i,8,bit(b,i));
+      for(let i=0;i<8;i++)set(size-1-i,8,bit(b,i));for(let i=8;i<15;i++)set(8,size-15+i,bit(b,i));set(8,size-8,true)};
+    fmt(0);
+    if(v>=7){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1f25);const b=v<<12|r;
+      for(let i=0;i<18;i++){const a=size-11+i%3,c=Math.floor(i/3);set(a,c,bit(b,i));set(c,a,bit(b,i))}}
+    // データを置く
+    let i=0;for(let right=size-1;right>=1;right-=2){if(right===6)right=5;
+      for(let vt=0;vt<size;vt++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?size-1-vt:vt;
+        if(!fn[y][x]&&i<cw.length*8){mod[y][x]=bit(cw[i>>>3],7-(i&7));i++}}}
+    // マスク：見分けやすさの減点が一番少ないものを選ぶ
+    const apply=m=>{for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(!fn[y][x]&&MASK[m](x,y))mod[y][x]=!mod[y][x]};
+    const penalty=()=>{let p=0,dark=0;
+      for(let t=0;t<2;t++)for(let a=0;a<size;a++){let run=1;for(let b=1;b<=size;b++){const c=b<size&&(t?mod[b][a]:mod[a][b])===(t?mod[b-1][a]:mod[a][b-1]);if(c)run++;else{if(run>=5)p+=run-2;run=1}}}
+      for(let y=0;y<size-1;y++)for(let x=0;x<size-1;x++){const c=mod[y][x];if(c===mod[y][x+1]&&c===mod[y+1][x]&&c===mod[y+1][x+1])p+=3}
+      for(const r of mod)for(const c of r)if(c)dark++;
+      return p+Math.floor(Math.abs(dark*20-size*size*10)/(size*size))*10};
+    let best=0,bp=Infinity;for(let m=0;m<8;m++){apply(m);fmt(m);const p=penalty();if(p<bp){bp=p;best=m}apply(m)}
+    apply(best);fmt(best);
+    return mod;
+  }
+  // 黒いマスを SVG の path に（周りに 4 マスの余白）
+  function svg(text){const m=encode(text),s=m.length+8;let d='';
+    m.forEach((r,y)=>r.forEach((c,x)=>{if(c)d+=`M${x+4} ${y+4}h1v1h-1z`}));
+    return `<svg viewBox="0 0 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="QR コード"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`}
+  return {encode,svg};
+})();
+
+const PUBLIC_URL='https://stkfw7-max.github.io/anime-season/';
+const b64u={enc:b=>{let s='';for(const x of b)s+=String.fromCharCode(x);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  dec:t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))};
+const pipe=async(bytes,stream)=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+// 中身：「見た|気になる」。それぞれ「クール:id,id*採点の2倍;…」（id は 36 進）
+function packText(){
+  return ['watch','want'].map(k=>{const g={};
+    for(const [id,v] of Object.entries(marks[k]))(g[v.k||'']??=[]).push((+id).toString(36)+(k==='watch'&&v.r?'*'+v.r*2:''));
+    return Object.entries(g).map(([q,l])=>q+':'+l.join(',')).join(';')}).join('|');
+}
+function unpackText(t){
+  const d={watch:{},want:{}};const parts=t.split('|');if(parts.length!==2)throw 0;
+  ['watch','want'].forEach((k,i)=>{if(!parts[i])return;for(const grp of parts[i].split(';')){const [q,l]=grp.split(':');if(l==null)throw 0;
+    for(const x of l.split(',')){const [a,r]=x.split('*');const id=parseInt(a,36);if(!(id>0))throw 0;
+      const e={t:'',k:q};if(k==='watch'&&r)e.r=+r/2;d[k][id]=e}}});
+  return d;
+}
+async function packMarks(){
+  const raw=new TextEncoder().encode(packText());
+  if(typeof CompressionStream==='function'){try{return 'z'+b64u.enc(await pipe(raw,new CompressionStream('deflate-raw')))}catch{}}
+  return 'p'+b64u.enc(raw);
+}
+async function unpackMarks(p){
+  const b=b64u.dec(p.slice(1));
+  const raw=p[0]==='z'?await pipe(b,new DecompressionStream('deflate-raw')):p[0]==='p'?b:null;
+  if(!raw)throw 0;return unpackText(new TextDecoder().decode(raw));
+}
+async function openXfer(){
+  const nw=Object.keys(marks.watch).length,nn=Object.keys(marks.want).length,body=$('#xfbody'),dlg=$('#xfer');
+  if(!nw&&!nn){body.innerHTML='<p>移すマークがまだありません。</p>'}
+  else{
+    const url=PUBLIC_URL+'#m='+await packMarks();let q='';try{q=QR.svg(url)}catch{}
+    body.innerHTML=(q?`<div class="xfq">${q}</div><p>移したい端末（スマホなど）のカメラでこの QR コードを読み取り、開いたページで「OK」を押してください。<b>見た ${nw}件・気になる ${nn}件</b>が追加されます。</p>`
+      :`<p>マークが多すぎて QR コードにできません。下の「リンクをコピー」でリンクを送るか、「ファイルに書き出す」を使ってください。</p>`)+
+      `<p class="note">移した先にもともとあるマークは消えません。採点は、移した先で付けていない作品だけ取り込みます。QR コードとリンクに入るのは作品の番号・クール・採点だけで、このページのサーバーには送られません。</p>
+      <div class="xfa"><button data-xf="copy">リンクをコピー</button></div>`;
+    body.dataset.url=url;
+  }
+  if(!dlg.open)dlg.showModal();
+}
+// 開いたときに # に移すデータがあれば取り込む
+async function receiveMarks(){
+  const m=location.hash.match(/^#m=([zp][A-Za-z0-9_-]+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  let d;try{d=await unpackMarks(m[1])}catch{alert('移すデータを読み取れませんでした。QR コードを読み取り直してください。');return}
+  const nw=Object.keys(d.watch).length,nn=Object.keys(d.want).length;
+  if(!confirm(`ほかの端末から送られたマーク（見た ${nw}件・気になる ${nn}件）を、この端末に追加しますか？\nこの端末にもともとあるマークは消えません。`))return;
+  mergeMarks(d);
 }
 function markView(mk){
   const d=MARKS[mk],ids=Object.keys(marks[mk]);
@@ -734,12 +870,18 @@ $('#out').addEventListener('click',e=>{
   const ms=e.target.closest('.msort button');
   if(ms){msort=ms.dataset.ms;store.set('msort',msort);render();return}
   if(e.target.closest('button[data-bk=export]')){exportMarks();return}
+  if(e.target.closest('button[data-bk=qr]')){openXfer();return}
   const gb=e.target.closest('.gtabs button');
   if(gb){const mk=markOfView(view);if(mk){mgenre[mk]=gb.dataset.g;store.set('mgenre',mgenre);render()}return}
   const sr=e.target.closest('button.sr');
   if(sr){openSeries(Number(sr.dataset.sr));return}
   const b=e.target.closest('button.w');if(!b)return;
   e.preventDefault();toggleMark(b);
+});
+$('#xfer').addEventListener('click',async e=>{
+  if(e.target===e.currentTarget||e.target.closest('.srx')){$('#xfer').close();return}
+  const b=e.target.closest('button[data-xf=copy]');if(!b)return;
+  try{await navigator.clipboard.writeText($('#xfbody').dataset.url);b.textContent='コピーしました'}catch{prompt('このリンクをコピーしてください',$('#xfbody').dataset.url)}
 });
 $('#series').addEventListener('click',e=>{
   if(e.target===e.currentTarget||e.target.closest('.srx')){$('#series').close();return} // 背景か ✕ で閉じる
@@ -754,7 +896,7 @@ const topBtn=$('#top');
 const onScroll=()=>{topBtn.hidden=scrollY<innerHeight/2};
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 topBtn.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
-loadPrime();load();if(markOfView(view))loadMarked();if(view==='rec')loadRec();
+loadPrime();load();if(markOfView(view))loadMarked();if(view==='rec')loadRec();receiveMarks();
 }
 </script>
 </body>

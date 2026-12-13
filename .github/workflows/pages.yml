@@ -1,4 +1,4 @@
-# GitHub Pages への公開と、テレビ放送データ（tv-data.js）の週 1 回の自動更新
+# GitHub Pages への公開と、テレビ放送データ（tv-data.js）・プライム見放題の一覧（prime-data.js）の週 1 回の自動更新
 name: 公開と放送データ更新
 on:
   push:
@@ -23,9 +23,10 @@ jobs:
         with:
           node-version: 22
       - run: node update-tv.js
+      - run: node update-prime.js
       - name: 変わっていたら保存
         run: |
-          if git diff --quiet tv-data.js; then echo "変更なし"; exit 0; fi
+          if git diff --quiet tv-data.js prime-data.js; then echo "変更なし"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "放送データを更新"
@@ -42,7 +43,7 @@ jobs:
         with:
           ref: main
       - name: 公開するファイルだけ集める
-        run: mkdir _site && cp -r index.html tv-data.js manifest.webmanifest icons _site/
+        run: mkdir _site && cp -r index.html tv-data.js prime-data.js manifest.webmanifest icons _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

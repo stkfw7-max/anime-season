@@ -177,6 +177,7 @@ footer a{color:inherit}
 <footer>データ: <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> の公開APIからリアルタイム取得。放送時刻は日本時間（配信基準の場合あり）。プライムの配信情報: <a href="https://www.justwatch.com/jp" target="_blank" rel="noopener">JustWatch</a>。テレビ（地上波・無料BS）の放送情報: <a href="https://cal.syoboi.jp/" target="_blank" rel="noopener">しょぼいカレンダー</a><span id="tvupd"></span></footer>
 </div>
 <script src="tv-data.js"></script>
+<script src="prime-data.js"></script>
 
 <script>
 {
@@ -293,7 +294,12 @@ async function loadPrime(){
         if(!p.pageInfo.hasNextPage)break;after=p.pageInfo.endCursor;
       }}
     prime=toSet([...raw]);primeState='';store.set('jw_prime3',{t:Date.now(),d:[...raw]});
-  }catch(e){if(c)prime=toSet(c.d);primeState=c?'':'error'}
+  }catch(e){
+    // github.io などでは JustWatch を直接読めないので、update-prime.js が週 1 回作る prime-data.js を使う
+    const f=window.PRIME_DATA?.titles;
+    if(c)prime=toSet(c.d);else if(f?.length)prime=toSet(f);
+    primeState=c||f?.length?'':'error';
+  }
   primeCache.clear();if(data.length)render();
 }
 // タイトル照合：完全一致 → 「第2期」などを除いて一致 → 先頭がシリーズ名（4文字以上）と一致（映画は前の2つのみ）

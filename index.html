@@ -297,7 +297,7 @@ async function loadPrime(){
   }catch(e){
     // github.io などでは JustWatch を直接読めないので、update-prime.js が週 1 回作る prime-data.js を使う
     const f=window.PRIME_DATA?.titles;
-    if(c)prime=toSet(c.d);else if(f?.length)prime=toSet(f);
+    if(c)prime=toSet(c.d);else if(f?.length){prime=toSet(f);store.set('jw_prime3',{t:Date.now(),d:f})} // 24 時間は直接取りに行かない
     primeState=c||f?.length?'':'error';
   }
   primeCache.clear();if(data.length)render();

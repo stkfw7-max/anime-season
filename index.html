@@ -85,7 +85,11 @@ main{padding:8px 16px 40px}
 .sr:hover{background:#000e}
 .cw.hl .card{outline:3px solid var(--acc);outline-offset:2px}
 #series{width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
-#series::backdrop,#xfer::backdrop{background:#0009}
+#series::backdrop,#xfer::backdrop,#syncdlg::backdrop{background:#0009}
+#syncdlg{width:min(460px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
+.syf{display:block;margin:0 0 10px;font-size:13px;color:var(--mute)}
+.syf input{display:block;width:100%;height:44px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}
+.backup.sync{margin-top:10px;border-top:0;padding-top:0}
 #xfer{width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 40px);border:0;border-radius:16px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 10px 40px #0006}
 .xfb{padding:0 16px 16px;font-size:14px;line-height:1.6}
 .xfq{display:block;width:min(300px,100%);margin:4px auto 10px;border-radius:8px;overflow:hidden}
@@ -185,6 +189,10 @@ footer a{color:inherit}
 <div class="srh"><h2 id="srt">シリーズ</h2><button class="srx" aria-label="閉じる">✕</button></div>
 <label class="sro"><input type="checkbox" id="srside"> 番外編・劇場版なども表示</label>
 <div id="srlist"></div>
+</dialog>
+<dialog id="syncdlg" class="sydlg" aria-labelledby="syt">
+<div class="srh"><h2 id="syt">ほかのブラウザと自動で共有</h2><button class="srx" aria-label="閉じる">✕</button></div>
+<div class="xfb" id="sybody"></div>
 </dialog>
 <dialog id="xfer" aria-labelledby="xft">
 <div class="srh"><h2 id="xft">ほかの端末にマークを移す</h2><button class="srx" aria-label="閉じる">✕</button></div>
@@ -360,6 +368,9 @@ const MARKS={
   want:{view:'want',name:'気になる',on:'♥︎',off:'♡'},
 };
 const marks={watch:store.get('watch',{}),want:store.get('want',{})};
+// 外したマークの記録（自動で共有するとき、ほかの端末からも外すため）：{watch:{id:外した時刻}, want:{…}}。各マークの u は最後に変えた時刻
+let mdel=store.get('mdel',{watch:{},want:{}});
+function saveMarks(){store.set('watch',marks.watch);store.set('want',marks.want);store.set('mdel',mdel);syncSoon()}
 const markOfView=v=>Object.keys(MARKS).find(k=>MARKS[k].view===v);
 // マークした作品の情報：クールをまたいで表示するため、id でまとめて AniList から取り、1 時間キャッシュ（mk_cache）
 const mkc=store.get('mk_cache3',{t:0,d:{}});
@@ -479,9 +490,9 @@ function toggleMark(b){
   const id=b.dataset.id,k=b.dataset.mark,l=marks[k],m=data.find(x=>String(x.id)===id)||mkc.d[id]||seen.get(Number(id));
   if(!l)return;
   if(l[id]?.r&&!confirm(`「見た」を外すと、採点（${l[id].r}点）も消えます。外しますか？`))return;
-  if(l[id])delete l[id];
-  else if(m){l[id]={t:m.title.native||m.title.romaji,k:seasonKey(m)||cur.s+cur.y};mkc.d[id]=m;store.set('mk_cache3',mkc)}
-  store.set(k,l);render();
+  if(l[id]){delete l[id];mdel[k][id]=Date.now()}
+  else if(m){l[id]={t:m.title.native||m.title.romaji,k:seasonKey(m)||cur.s+cur.y,u:Date.now()};delete mdel[k][id];mkc.d[id]=m;store.set('mk_cache3',mkc)}
+  saveMarks();render();
   if($('#series').open)drawSeries();
 }
 
@@ -618,7 +629,7 @@ let msort=store.get('msort','time');
 const mgenre=store.get('mgenre',{});
 // マークのバックアップ：見た・気になる（採点を含む）を JSON ファイルに書き出し／読み込み。
 // ブラウザや開き方（file:// と http://localhost など）ごとに localStorage が別なので、移すときに使う
-const BACKUP=`<div class="backup">マークのバックアップ（見た・気になる・採点）：<button data-bk="export">ファイルに書き出す</button><label class="bkin">ファイルから読み込む<input type="file" accept=".json,application/json" data-bk="import" class="vh"></label><button data-bk="qr">QR コードでほかの端末に移す</button></div>`;
+const backupHtml=()=>`<div class="backup">マークのバックアップ（見た・気になる・採点）：<button data-bk="export">ファイルに書き出す</button><label class="bkin">ファイルから読み込む<input type="file" accept=".json,application/json" data-bk="import" class="vh"></label><button data-bk="qr">QR コードでほかの端末に移す</button></div><div class="backup sync">ほかのブラウザと自動で共有：<span id="syncst">${syncLabel()}</span><button data-bk="sync">設定</button></div>`;
 function exportMarks(){
   const d=jstNow(),ymd=`${d.getUTCFullYear()}${String(d.getUTCMonth()+1).padStart(2,'0')}${String(d.getUTCDate()).padStart(2,'0')}`;
   const blob=new Blob([JSON.stringify({app:'anime-season',version:1,exported:new Date().toISOString(),watch:marks.watch,want:marks.want},null,1)],{type:'application/json'});
@@ -640,13 +651,103 @@ function mergeMarks(d){
       const e={t:String(v.t??''),k:/^[A-Z]+\d{4}$/.test(v.k)?v.k:''};
       if(k==='watch'&&typeof v.r==='number'&&Number.isInteger(v.r*2)&&v.r>=1&&v.r<=10)e.r=v.r;
       const ex=marks[k][id];
-      if(!ex){marks[k][id]=e;add++}else if(e.r&&!ex.r){ex.r=e.r;rate++}
+      if(!ex){e.u=Date.now();marks[k][id]=e;delete mdel[k][id];add++}else if(e.r&&!ex.r){ex.r=e.r;ex.u=Date.now();rate++}
       cnt[k]++;
     }
-    store.set(k,marks[k]);
   }
+  saveMarks();
   alert(`読み込みました：見た ${cnt.watch}件・気になる ${cnt.want}件（うち新しく追加 ${add}件${rate?`、採点を追加 ${rate}件`:''}）。\nもともとあったマークはそのまま残しています。`);
   render();loadMarked();
+}
+// 自動で共有：あなたの GitHub の非公開リポジトリに marks.json を置き、開いたとき・画面に戻ったとき・マークを変えたときに読み書きする。
+// 合言葉（そのリポジトリだけに限った fine-grained token）は、このブラウザの localStorage（'sync'）にだけ保存し、GitHub 以外には送らない。
+// 同じ作品は、最後に変えた側（マークの u か、外した時刻）を採る。外した記録は 180 日で消す
+let syncCfg=store.get('sync',null),syncSt={busy:false,again:false,err:'',at:syncCfg?.at||0},syncTimer;
+function syncLabel(){
+  if(!syncCfg)return '未設定';
+  if(syncSt.busy)return '同期中…';
+  if(syncSt.err)return 'エラー：'+esc(syncSt.err);
+  if(!syncSt.at)return 'オン';
+  const d=new Date(syncSt.at+9*3600e3);return `オン（最終 ${d.getUTCMonth()+1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2,'0')}:${String(d.getUTCMinutes()).padStart(2,'0')}）`;
+}
+function showSync(){const e=$('#syncst');if(e)e.innerHTML=syncLabel()}
+function syncSoon(){if(!syncCfg)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
+const ghUrl=(repo,p='')=>`https://api.github.com/repos/${repo}${p}`;
+async function gh(cfg,url,method='GET',body){
+  return fetch(url,{method,cache:'no-store',headers:{Authorization:'Bearer '+cfg.token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)});
+}
+function ghErr(r,what){
+  if(r.status===401)return '合言葉が正しくないか、期限が切れています';
+  if(r.status===403)return `合言葉に、リポジトリの中身を${what}許可がありません（Contents を Read and write にしてください）`;
+  if(r.status===404)return 'リポジトリが見つかりません（名前と、合言葉で選んだリポジトリを確かめてください）';
+  return `GitHub から ${r.status} が返りました`;
+}
+const b64e=str=>{let x='';for(const c of new TextEncoder().encode(str))x+=String.fromCharCode(c);return btoa(x)};
+const b64d=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+// 2 つの記録を、作品ごとに新しい方で合わせる（同じ時刻ならマークを残す）
+function mergeSync(a,b){
+  const out={watch:{},want:{},del:{watch:{},want:{}}},old=Date.now()-180*864e5;
+  for(const k of ['watch','want']){
+    const L=[a[k]||{},b[k]||{}],D=[a.del?.[k]||{},b.del?.[k]||{}];
+    const ids=new Set([...L,...D].flatMap(o=>Object.keys(o)).filter(id=>/^\d+$/.test(id)));
+    for(const id of [...ids].sort((x,y)=>x-y)){
+      let best=null,bu=-1;for(const l of L){const e=l[id];if(e&&typeof e==='object'&&(e.u||0)>bu){best=e;bu=e.u||0}}
+      const du=Math.max(0,...D.map(d=>Number(d[id])||0));
+      if(best&&bu>=du){const t=best.t||L.map(l=>l[id]?.t).find(Boolean)||'';const e={t:String(t),k:/^[A-Z]+\d{4}$/.test(best.k)?best.k:''};
+        if(k==='watch'&&typeof best.r==='number'&&Number.isInteger(best.r*2)&&best.r>=1&&best.r<=10)e.r=best.r;e.u=bu;out[k][id]=e}
+      else if(du>old)out.del[k][id]=du;
+    }
+  }
+  return out;
+}
+async function syncNow(){
+  const cfg=syncCfg;if(!cfg)return;
+  if(syncSt.busy){syncSt.again=true;return}
+  clearTimeout(syncTimer);syncTimer=null;syncSt.busy=true;showSync();
+  const file=ghUrl(cfg.repo,'/contents/marks.json');
+  try{
+    for(let n=0;;n++){
+      const r=await gh(cfg,file);let remote={},sha;
+      if(r.status===404){const rr=await gh(cfg,ghUrl(cfg.repo));if(!rr.ok)throw new Error(ghErr(rr,'読む'))}
+      else if(!r.ok)throw new Error(ghErr(r,'読む'));
+      else{const j=await r.json();sha=j.sha;try{remote=JSON.parse(b64d(j.content))}catch{remote={}}}
+      const local={watch:marks.watch,want:marks.want,del:mdel},m=mergeSync(local,remote),self=mergeSync(local,{}),same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+      if(!same(self,m)){marks.watch=m.watch;marks.want=m.want;mdel=m.del;store.set('watch',marks.watch);store.set('want',marks.want);store.set('mdel',mdel);render();loadMarked()}
+      if(same(mergeSync(remote,{}),m))break;
+      const p=await gh(cfg,file,'PUT',{message:'マークを更新',content:b64e(JSON.stringify({app:'anime-season',version:2,updated:new Date().toISOString(),...m},null,1)),...(sha?{sha}:{})});
+      if((p.status===409||p.status===422)&&n<2)continue; // ほかの端末が先に書いた：読み直して合わせ直す
+      if(!p.ok)throw new Error(ghErr(p,'書く'));
+      break;
+    }
+    syncSt.err='';syncSt.at=Date.now();syncCfg.at=syncSt.at;store.set('sync',syncCfg);
+  }catch(e){syncSt.err=e.message==='Failed to fetch'?'GitHub につながりません':e.message}
+  syncSt.busy=false;showSync();
+  if(syncSt.again){syncSt.again=false;syncNow()}
+}
+function openSync(){
+  const b=$('#sybody');
+  b.innerHTML=`<p>あなたの GitHub の<b>非公開（Private）リポジトリ</b>にマークを保存して、ほかのブラウザ・端末と自動で共有します。使うブラウザごとに一度だけ設定してください。</p>
+<label class="syf">リポジトリ（ユーザー名/リポジトリ名）<input id="syrepo" autocomplete="off" spellcheck="false" value="${esc(syncCfg?.repo||'stkfw7-max/anime-marks')}"></label>
+<label class="syf">合言葉（fine-grained token）<input id="sytok" type="password" autocomplete="off" spellcheck="false" placeholder="${syncCfg?'設定済み（変えるときだけ入力）':'github_pat_…'}"></label>
+<p class="note">合言葉はこのブラウザの中にだけ保存され、GitHub 以外には送りません。共用の端末では設定しないでください。</p>
+<div class="xfa"><button data-sy="save">保存して共有を始める</button>${syncCfg?'<button data-sy="now">今すぐ同期</button><button data-sy="off">このブラウザの設定を消す</button>':''}</div><p id="symsg" class="note" role="status"></p>`;
+  if(!$('#syncdlg').open)$('#syncdlg').showModal();
+}
+async function saveSync(){
+  const repo=$('#syrepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),token=$('#sytok').value.trim()||syncCfg?.token||'',msg=$('#symsg');
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){msg.textContent='リポジトリは「ユーザー名/リポジトリ名」の形で入れてください';return}
+  if(!token){msg.textContent='合言葉を入れてください';return}
+  msg.textContent='確かめています…';
+  try{
+    const r=await gh({token},ghUrl(repo));
+    if(!r.ok){msg.textContent=ghErr(r,'読む');return}
+    const j=await r.json();
+    if(!j.private){msg.textContent='このリポジトリは公開されています。マークが誰でも見られてしまうので、非公開（Private）のリポジトリを指定してください';return}
+  }catch{msg.textContent='GitHub につながりません';return}
+  syncCfg={repo,token,at:0};store.set('sync',syncCfg);syncSt.err='';
+  msg.textContent='同期しています…';await syncNow();
+  msg.textContent=syncSt.err?'エラー：'+syncSt.err:'共有を始めました。ほかのブラウザでも同じ設定をすると、マークがそろいます。';
+  render();
 }
 // QR コードで移す：マーク（作品の id・クール・採点）を圧縮して公開版 URL の # の後ろに入れる。
 // # 以降はサーバーに送られないので、GitHub にもマークは残らない。開いた側で確認してから足し合わせる
@@ -772,7 +873,7 @@ function markView(mk){
   document.title=`${d.name} - 今期アニメ一覧`;
   const all=ids.map(id=>mkc.d[id]).filter(Boolean);
   const note=markState==='loading'?'（読み込み中…）':markState==='error'?'（一部の作品情報を取得できませんでした）':'';
-  if(!ids.length){$('#stat').textContent=`「${d.name}」 0作品`;$('#out').innerHTML=`<div class="msg">「${d.name}」はまだありません。<br>一覧や曜日別で作品の ${d.off} を押すと追加できます。</div>`+BACKUP;return}
+  if(!ids.length){$('#stat').textContent=`「${d.name}」 0作品`;$('#out').innerHTML=`<div class="msg">「${d.name}」はまだありません。<br>一覧や曜日別で作品の ${d.off} を押すと追加できます。</div>`+backupHtml();return}
   if(!all.length){$('#stat').textContent=`「${d.name}」 全${ids.length}作品${note}`;$('#out').innerHTML='<div class="msg">読み込み中…</div>';return}
   // ジャンルの絞り込み：登録作品にあるジャンルを多い順にタブで出す（マークごとに選択を保存）
   const gc=new Map();for(const m of all)for(const g of m.genres||[])gc.set(g,(gc.get(g)||0)+1);
@@ -802,7 +903,7 @@ function markView(mk){
       const l=groups.get(k).sort((x,y)=>wk(x)-wk(y)||sd(x)-sd(y));
       return `<section class="day"><h2>${k==='?'?'時期不明':seasonName(k)}<small>${l.length}作品</small></h2><div class="grid">${l.map(card).join('')}</div></section>`}).join('');
   }
-  $('#out').innerHTML=gtabs+sw+html+BACKUP;
+  $('#out').innerHTML=gtabs+sw+html+backupHtml();
   // 横スクロールするジャンルタブで、選択中のタブが見える位置に寄せる
   const gt=$('.gtabs'),on=gt?.querySelector('button.on');
   if(on&&g)gt.scrollLeft=Math.max(0,on.offsetLeft-gt.offsetLeft-gt.clientWidth/2+on.offsetWidth/2);
@@ -963,7 +1064,7 @@ $('#out').addEventListener('change',e=>{
   const s=e.target.closest('select.rate');if(!s)return;
   const w=marks.watch[s.dataset.id];if(!w)return;
   if(s.value)w.r=Number(s.value);else delete w.r;
-  store.set('watch',marks.watch);render();
+  w.u=Date.now();saveMarks();render();
 });
 $('#out').addEventListener('click',e=>{
   const rb=e.target.closest('button[data-rec]');
@@ -974,12 +1075,20 @@ $('#out').addEventListener('click',e=>{
   if(e.target.closest('button[data-rk=more]')){if(rk.state==='error')rk.state='';loadRank();render();return}
   {const b=e.target.closest('button[data-gos]');if(b){const k=b.dataset.gos,s=k.replace(/\d+$/,'');$('#q').value='';goSeason({y:Number(k.slice(s.length)),s});scrollTo(0,0);return}}
   if(e.target.closest('button[data-bk=qr]')){openXfer();return}
+  if(e.target.closest('button[data-bk=sync]')){openSync();return}
   const gb=e.target.closest('.gtabs button');
   if(gb){const mk=markOfView(view);if(mk){mgenre[mk]=gb.dataset.g;store.set('mgenre',mgenre);render()}return}
   const sr=e.target.closest('button.sr');
   if(sr){openSeries(Number(sr.dataset.sr));return}
   const b=e.target.closest('button.w');if(!b)return;
   e.preventDefault();toggleMark(b);
+});
+$('#syncdlg').addEventListener('click',async e=>{
+  if(e.target===e.currentTarget||e.target.closest('.srx')){$('#syncdlg').close();return}
+  const b=e.target.closest('button[data-sy]');if(!b)return;
+  if(b.dataset.sy==='save')saveSync();
+  else if(b.dataset.sy==='now'){$('#symsg').textContent='同期しています…';await syncNow();$('#symsg').textContent=syncSt.err?'エラー：'+syncSt.err:'同期しました'}
+  else if(b.dataset.sy==='off'&&confirm('このブラウザの共有の設定（合言葉）を消しますか？\nマークはこのブラウザにも GitHub にも残ります。')){syncCfg=null;localStorage.removeItem('sync');syncSt={busy:false,again:false,err:'',at:0};$('#syncdlg').close();render()}
 });
 $('#xfer').addEventListener('click',async e=>{
   if(e.target===e.currentTarget||e.target.closest('.srx')){$('#xfer').close();return}
@@ -1001,6 +1110,8 @@ addEventListener('scroll',onScroll,{passive:true});onScroll();
 topBtn.onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 loadPrime();load();if(markOfView(view))loadMarked();if(view==='rec')loadRec();receiveMarks();
 if(allMode())searchAll();
+syncNow();
+document.addEventListener('visibilitychange',()=>{if(!syncCfg)return;if(document.visibilityState==='visible')syncNow();else if(syncTimer)syncNow()});
 }
 </script>
 </body>
